@@ -5,11 +5,13 @@ import { z } from "zod";
  * Converts Metorial tool format to RealtimeAgent tool format.
  * Metorial provides tools in OpenAI-compatible format, which we need to convert
  * to the format expected by @openai/agents/realtime tool() function.
+ *
+ * Tool execution is proxied to server-side via stateless session (serverDeploymentId).
  */
 export function convertMetorialToolToRealtimeAgentTool(
   toolName: string,
   metorialTool: any,
-  metorialSession: any
+  serverDeploymentId: string
 ) {
   const toolDef = metorialTool.function || metorialTool;
 
@@ -25,6 +27,13 @@ export function convertMetorialToolToRealtimeAgentTool(
     description: toolDef.description || "",
     parameters: zodSchema,
     execute: async (args: any, details?: any) => {
+      console.log(`🔨 [MetorialTool] Executing tool: "${toolName}"`, {
+        args,
+        details,
+        serverDeploymentId,
+        source: "RealtimeAgent/WebRTC",
+      });
+
       // Create OpenAI-style tool call for Metorial
       const toolCall = {
         id: `call_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -35,15 +44,67 @@ export function convertMetorialToolToRealtimeAgentTool(
         },
       };
 
-      // Execute via Metorial session
-      const responses = await metorialSession.callTools([toolCall]);
-      const response = responses[0];
+      try {
+        // Execute via stateless server-side Metorial session
+        console.log(
+          `🔨 [MetorialTool] Calling execute endpoint for tool "${toolName}"`,
+          {
+            serverDeploymentId,
+            toolCallId: toolCall.id,
+            endpoint: "/api/metorial-session/execute",
+          }
+        );
 
-      // Return result in format expected by Realtime API
-      if (typeof response === "string") {
-        return response;
+        const response = await fetch("/api/metorial-session/execute", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            serverDeploymentId,
+            toolCall,
+          }),
+        });
+
+        console.log(`📡 [MetorialTool] Execute response status:`, {
+          status: response.status,
+          statusText: response.statusText,
+          toolName,
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(
+            errorData.message || `Tool execution failed: ${response.status}`
+          );
+        }
+
+        const data = await response.json();
+        const result = data.result || data.response;
+
+        console.log(
+          `✅ [MetorialTool] Tool "${toolName}" executed successfully`,
+          {
+            responseType: typeof result,
+            responsePreview:
+              typeof result === "string"
+                ? result.substring(0, 100)
+                : JSON.stringify(result).substring(0, 100),
+          }
+        );
+
+        // Return result in format expected by Realtime API
+        if (typeof result === "string") {
+          return result;
+        }
+        return result?.content || JSON.stringify(result);
+      } catch (error) {
+        console.error(
+          `❌ [MetorialTool] Error executing tool "${toolName}":`,
+          error
+        );
+        throw error;
       }
-      return response?.content || JSON.stringify(response);
     },
   });
 }

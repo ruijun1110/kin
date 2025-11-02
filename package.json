@@ -12,12 +12,15 @@
     "@ai-sdk/openai": "^1.0.0",
     "@ai-sdk/react": "^1.0.0",
     "@metorial/ai-sdk": "^1.1.1",
+    "@metorial/openai-compatible": "^1.0.0",
     "@metorial/sdk": "^1.2.0",
+    "@openai/agents": "0.2.1",
     "ai": "^4.0.0",
     "next": "^14.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-markdown": "^10.1.0"
+    "react-markdown": "^10.1.0",
+    "zod": "^3.22.0"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",

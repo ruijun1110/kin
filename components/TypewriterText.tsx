@@ -49,7 +49,11 @@ export default function TypewriterText({
   const [highlightedTokenCount, setHighlightedTokenCount] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
-  const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  const previousFullTextLengthRef = useRef<number>(0);
+  const previousFullTextRef = useRef<string>("");
 
   const getLastAssistantMessage = (): string => {
     if (currentAssistantMessage) {
@@ -93,15 +97,32 @@ export default function TypewriterText({
     if (!fullText) {
       setCurrentTokenIndex(0);
       setHighlightedTokenCount(0);
+      previousFullTextLengthRef.current = 0;
+      previousFullTextRef.current = "";
       return;
     }
 
+    // Detect if this is a new message (different from previous) vs. just appending to same message
+    const isNewMessage =
+      previousFullTextRef.current === "" ||
+      !fullText.startsWith(previousFullTextRef.current) ||
+      fullText.length < previousFullTextLengthRef.current;
+
     if (isSpeaking) {
-      setCurrentTokenIndex(0);
-      setHighlightedTokenCount(0);
+      // Only reset if this is a new message, not if text is just being appended
+      if (isNewMessage) {
+        setCurrentTokenIndex(0);
+        setHighlightedTokenCount(0);
+      }
+      // If text is being appended, keep currentTokenIndex and continue from where we left off
+      // The typing effect will catch up naturally
     } else {
       setCurrentTokenIndex(tokens.length);
     }
+
+    // Update refs
+    previousFullTextLengthRef.current = fullText.length;
+    previousFullTextRef.current = fullText;
   }, [fullText, isSpeaking, tokens.length]);
 
   useEffect(() => {
@@ -206,7 +227,11 @@ export default function TypewriterText({
     const indices: number[] = [];
     let count = 0;
 
-    for (let i = displayedTokens.length - 1; i >= 0 && count < highlightedTokenCount; i--) {
+    for (
+      let i = displayedTokens.length - 1;
+      i >= 0 && count < highlightedTokenCount;
+      i--
+    ) {
       if (displayedTokens[i].trim().length === 0) {
         continue;
       }
@@ -251,174 +276,28 @@ export default function TypewriterText({
           maxWidth: "100%",
         }}
       >
-        <ReactMarkdown
-          components={{
-            // Style all text elements with base colors
-            p: ({ node, ...props }) => (
-              <p
+        {/* Render tokens with highlighting support */}
+        <div style={{ display: "contents" }}>
+          {displayedTokens.map((token, index) => {
+            const isHighlighted = highlightedTokenIndices.has(index);
+            return (
+              <span
+                key={`token-${index}`}
                 style={{
-                  color: "#B0B0B0",
-                  margin: "0.5em 0",
-                  lineHeight: 1.6,
+                  backgroundColor: isHighlighted
+                    ? "rgba(255, 255, 255, 0.2)"
+                    : "transparent",
+                  transition: "background-color 0.3s ease-out",
+                  borderRadius: isHighlighted ? "0.25em" : "0",
+                  padding: isHighlighted ? "0.1em 0.05em" : "0",
+                  display: "inline",
                 }}
-                {...props}
-              />
-            ),
-            // Bold text
-            strong: ({ node, ...props }) => (
-              <strong
-                style={{
-                  color: "#E0E0E0",
-                  fontWeight: 600,
-                }}
-                {...props}
-              />
-            ),
-            // Italic text
-            em: ({ node, ...props }) => (
-              <em
-                style={{
-                  color: "#B0B0B0",
-                  fontStyle: "italic",
-                }}
-                {...props}
-              />
-            ),
-            // Code blocks
-            code: ({ node, className, ...props }: any) => {
-              const isInline = !className;
-              return isInline ? (
-                <code
-                  style={{
-                    backgroundColor: "rgba(255, 255, 255, 0.1)",
-                    padding: "0.2em 0.4em",
-                    borderRadius: "0.25em",
-                    color: "#E0E0E0",
-                    fontSize: "0.9em",
-                    fontFamily:
-                      'Monaco, "Courier New", monospace',
-                  }}
-                  {...props}
-                />
-              ) : (
-                <code
-                  className={className}
-                  style={{
-                    display: "block",
-                    backgroundColor: "rgba(255, 255, 255, 0.1)",
-                    padding: "1em",
-                    borderRadius: "0.5em",
-                    color: "#E0E0E0",
-                    overflow: "auto",
-                    fontFamily:
-                      'Monaco, "Courier New", monospace',
-                  }}
-                  {...props}
-                />
-              );
-            },
-            // Lists
-            ul: ({ node, ...props }) => (
-              <ul
-                style={{
-                  color: "#B0B0B0",
-                  margin: "0.5em 0",
-                  paddingLeft: "1.5em",
-                }}
-                {...props}
-              />
-            ),
-            ol: ({ node, ...props }) => (
-              <ol
-                style={{
-                  color: "#B0B0B0",
-                  margin: "0.5em 0",
-                  paddingLeft: "1.5em",
-                }}
-                {...props}
-              />
-            ),
-            li: ({ node, ...props }) => (
-              <li
-                style={{
-                  margin: "0.25em 0",
-                  color: "#B0B0B0",
-                }}
-                {...props}
-              />
-            ),
-            // Headings
-            h1: ({ node, ...props }) => (
-              <h1
-                style={{
-                  color: "#E0E0E0",
-                  fontSize: "1.5em",
-                  fontWeight: 600,
-                  margin: "0.75em 0 0.5em 0",
-                }}
-                {...props}
-              />
-            ),
-            h2: ({ node, ...props }) => (
-              <h2
-                style={{
-                  color: "#E0E0E0",
-                  fontSize: "1.3em",
-                  fontWeight: 600,
-                  margin: "0.75em 0 0.5em 0",
-                }}
-                {...props}
-              />
-            ),
-            h3: ({ node, ...props }) => (
-              <h3
-                style={{
-                  color: "#E0E0E0",
-                  fontSize: "1.1em",
-                  fontWeight: 600,
-                  margin: "0.75em 0 0.5em 0",
-                }}
-                {...props}
-              />
-            ),
-            // Links
-            a: ({ node, ...props }: any) => (
-              <a
-                style={{
-                  color: "#7A9CC6",
-                  textDecoration: "underline",
-                }}
-                {...props}
-              />
-            ),
-            // Blockquotes
-            blockquote: ({ node, ...props }) => (
-              <blockquote
-                style={{
-                  borderLeft: "3px solid #7A9CC6",
-                  paddingLeft: "1em",
-                  margin: "0.5em 0",
-                  color: "#B0B0B0",
-                  fontStyle: "italic",
-                }}
-                {...props}
-              />
-            ),
-            // Horizontal rule
-            hr: ({ node, ...props }) => (
-              <hr
-                style={{
-                  border: "none",
-                  borderTop: "1px solid rgba(255, 255, 255, 0.2)",
-                  margin: "1em 0",
-                }}
-                {...props}
-              />
-            ),
-          }}
-        >
-          {displayedText}
-        </ReactMarkdown>
+              >
+                {token}
+              </span>
+            );
+          })}
+        </div>
         {isSpeaking && currentTokenIndex < tokens.length && (
           <span
             className="inline-block animate-pulse"

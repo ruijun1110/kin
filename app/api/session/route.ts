@@ -1,3 +1,5 @@
+import { getRealtimeTools, getToolChoice } from "@/lib/realtime-tools";
+
 export async function POST(request: Request) {
   try {
     const sdp = await request.text();
@@ -7,11 +9,24 @@ export async function POST(request: Request) {
       throw new Error("SDP is required");
     }
 
+    const tools = getRealtimeTools();
+    const toolChoice = getToolChoice();
+
+    console.log("🔧 [Session] Configuring tools:", {
+      toolsCount: tools.length,
+      tools: tools.map((t) => ({ name: t.name, description: t.description })),
+      toolChoice,
+    });
+
     const sessionConfig = JSON.stringify({
       type: "realtime",
-      model: "gpt-realtime",
+      model: "gpt-realtime-mini",
       audio: { output: { voice: "marin" } },
+      tools: tools,
+      tool_choice: toolChoice,
     });
+
+    console.log("🔧 [Session] Session config:", sessionConfig);
 
     const fd = new FormData();
     fd.set("sdp", sdp);

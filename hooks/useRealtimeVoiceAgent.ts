@@ -4,6 +4,7 @@ import {
   RealtimeAgent,
   RealtimeSession,
   OpenAIRealtimeWebSocket,
+  OpenAIRealtimeWebRTC,
 } from "@openai/agents/realtime";
 import { createOpenAICompatibleMcpSdk } from "@metorial/openai-compatible";
 import { getMetorial } from "@/lib/metorial";
@@ -48,8 +49,7 @@ export function useRealtimeVoiceAgent(): UseVoiceAgentReturn {
         // Check if Metorial is configured
         // Note: These should be server-side only, accessed via API endpoint
         // For now using NEXT_PUBLIC as placeholder - should use relay endpoint
-        const serverDeploymentId =
-          process.env.NEXT_PUBLIC_METORIAL_SERVER_DEPLOYMENT_ID;
+        const serverDeploymentId = process.env.METORIAL_SERVER_DEPLOYMENT_ID;
 
         const metorialApiKeyAvailable =
           typeof process !== "undefined" &&
@@ -80,7 +80,7 @@ export function useRealtimeVoiceAgent(): UseVoiceAgentReturn {
               //     model: "whisper-1",
               //   },
             },
-            transport: new OpenAIRealtimeWebSocket(),
+            transport: new OpenAIRealtimeWebRTC(),
           });
 
         // Initialize Metorial if configured
