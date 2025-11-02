@@ -122,10 +122,23 @@ EXAMPLES OF WHAT TO IGNORE:
 /**
  * Update memory with new information
  */
-export async function updateMemory(newInfo: string): Promise<void> {
+export async function updateMemory(newInfo: string, timezone?: string): Promise<void> {
   try {
     const existingMemory = await loadMemory();
-    const timestamp = new Date().toISOString();
+    
+    // Format timestamp in user's timezone if provided
+    const timestamp = timezone 
+      ? new Date().toLocaleString('en-US', {
+          timeZone: timezone,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true,
+        }) + ` (${timezone})`
+      : new Date().toISOString();
     
     let updatedMemory = existingMemory;
     
@@ -155,6 +168,157 @@ export async function clearMemory(): Promise<void> {
     });
   } catch (error) {
     console.error('Error clearing memory:', error);
+  }
+}
+
+/**
+ * Get today's date in YYYY-MM-DD format
+ */
+function getTodayDateString(): string {
+  const now = new Date();
+  return now.toISOString().split('T')[0];
+}
+
+/**
+ * Check if today's daily checkup exists
+ */
+export async function getTodaysCheckup(): Promise<{
+  date: string;
+  feeling: string;
+  medication: boolean;
+  severeSymptoms: boolean;
+} | null> {
+  try {
+    const memory = await loadMemory();
+    if (!memory) return null;
+    
+    const today = getTodayDateString();
+    
+    // Look for daily checkup section
+    const checkupRegex = /DAILY CHECKUPS:\s*\n([\s\S]*?)(?=\n\n|\[|$)/;
+    const match = memory.match(checkupRegex);
+    
+    if (!match) return null;
+    
+    // Parse checkups
+    const checkupSection = match[1];
+    const dateRegex = new RegExp(`\\[${today.replace(/[-]/g, '\\-')}\\]([\\s\\S]*?)(?=\\n\\[|$)`, 'm');
+    const dateMatch = checkupSection.match(dateRegex);
+    
+    if (!dateMatch) return null;
+    
+    const checkupContent = dateMatch[1].trim();
+    
+    // Parse feeling, medication, and symptoms
+    const feelingMatch = checkupContent.match(/Feeling:\s*(.+?)(?:\n|$)/i);
+    const medicationMatch = checkupContent.match(/Medication:\s*(.+?)(?:\n|$)/i);
+    const symptomsMatch = checkupContent.match(/Severe symptoms:\s*(.+?)(?:\n|$)/i);
+    
+    return {
+      date: today,
+      feeling: feelingMatch ? feelingMatch[1].trim() : '',
+      medication: medicationMatch ? medicationMatch[1].trim().toLowerCase() !== 'no' && medicationMatch[1].trim().toLowerCase() !== 'false' : false,
+      severeSymptoms: symptomsMatch ? symptomsMatch[1].trim().toLowerCase() !== 'no' && symptomsMatch[1].trim().toLowerCase() !== 'none' : false,
+    };
+  } catch (error) {
+    console.error('Error getting today\'s checkup:', error);
+    return null;
+  }
+}
+
+/**
+ * Save daily checkup for today
+ */
+export async function saveDailyCheckup(
+  feeling: string,
+  medicationTaken: boolean = false,
+  severeSymptoms: string | null = null,
+  timezone?: string
+): Promise<void> {
+  try {
+    let memory = await loadMemory();
+    const today = getTodayDateString();
+    
+    // Format timestamp in user's timezone if provided
+    const timestamp = timezone 
+      ? new Date().toLocaleString('en-US', {
+          timeZone: timezone,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true,
+        }) + ` (${timezone})`
+      : new Date().toISOString();
+    
+    // Initialize checkup section if it doesn't exist
+    if (!memory.includes('DAILY CHECKUPS:')) {
+      if (memory.trim().length > 0) {
+        memory += '\n\n';
+      }
+      memory += 'DAILY CHECKUPS:\n';
+    }
+    
+    // Check if today's checkup already exists
+    const todayRegex = new RegExp(`\\[${today.replace(/[-]/g, '\\-')}\\][\\s\\S]*?(?=\\n\\[|$)`, 'm');
+    const todayMatch = memory.match(todayRegex);
+    
+    const checkupEntry = `[${today}]
+Feeling: ${feeling}
+Medication: ${medicationTaken ? 'Yes' : 'No'}
+${severeSymptoms ? `Severe symptoms: ${severeSymptoms}` : 'Severe symptoms: No'}
+[Saved: ${timestamp}]
+`;
+    
+    if (todayMatch) {
+      // Replace existing checkup for today
+      memory = memory.replace(todayRegex, checkupEntry.trim());
+    } else {
+      // Add new checkup entry
+      if (!memory.endsWith('\n') && memory.trim().length > 0) {
+        memory += '\n';
+      }
+      
+      // Find where to insert (after "DAILY CHECKUPS:" line)
+      const checkupIndex = memory.indexOf('DAILY CHECKUPS:');
+      if (checkupIndex !== -1) {
+        const insertIndex = memory.indexOf('\n', checkupIndex) + 1;
+        memory = memory.slice(0, insertIndex) + checkupEntry + memory.slice(insertIndex);
+      } else {
+        memory += checkupEntry;
+      }
+    }
+    
+    await fs.writeFile(MEMORY_FILE, memory, 'utf-8');
+    console.log('✅ Daily checkup saved');
+  } catch (error) {
+    console.error('Error saving daily checkup:', error);
+    throw error;
+  }
+}
+
+/**
+ * Check if user needs medication reminder (based on memory patterns)
+ */
+export async function getMedicationReminder(): Promise<string | null> {
+  try {
+    const memory = await loadMemory();
+    if (!memory) return null;
+    
+    // Look for medication information in memory
+    const medicationRegex = /(?:medication|meds|daily.*med|prescription).*?:\s*(.+?)(?:\n|\[|$)/i;
+    const matches = memory.match(medicationRegex);
+    
+    if (matches && matches[1]) {
+      return matches[1].trim();
+    }
+    
+    return null;
+  } catch (error) {
+    console.error('Error getting medication reminder:', error);
+    return null;
   }
 }
 

@@ -62,7 +62,16 @@ export default function VoiceAgentUI() {
   };
 
   // Handle shape click - start recording when idle, stop recording when recording
-  const handleShapeClick = async () => {
+  // Do not allow clicks during checkup (thinking/speaking)
+  const handleShapeClick = async (e: React.MouseEvent) => {
+    // Prevent clicks during AI turn (thinking, speaking, transcribing)
+    // Only allow clicks when status is exactly "idle" or "recording"
+    if (isAgentTurn || status === "thinking" || status === "transcribing" || status === "speaking" || !(status === "idle" || status === "recording")) {
+      e.preventDefault();
+      e.stopPropagation();
+      return; // Ignore clicks during checkup/thinking/speaking
+    }
+    
     if (status === "idle") {
       await startRecording();
     } else if (status === "recording") {
@@ -122,18 +131,30 @@ export default function VoiceAgentUI() {
       {/* Animated shape */}
       <button
         onClick={handleShapeClick}
-        disabled={status !== "idle" && status !== "recording"}
-        aria-disabled={status !== "idle" && status !== "recording"}
-        tabIndex={status === "idle" || status === "recording" ? 0 : -1}
+        onMouseDown={(e) => {
+          if (isAgentTurn || status === "thinking" || status === "transcribing" || status === "speaking") {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+        onTouchStart={(e) => {
+          if (isAgentTurn || status === "thinking" || status === "transcribing" || status === "speaking") {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }}
+        disabled={isAgentTurn || status === "thinking" || status === "transcribing" || status === "speaking"}
+        aria-disabled={isAgentTurn || status === "thinking" || status === "transcribing" || status === "speaking"}
+        tabIndex={isUserTurn ? 0 : -1}
         className={`
           rounded-full
           ${
-            status === "idle" || status === "recording"
+            isUserTurn && status !== "thinking"
               ? "cursor-pointer hover:opacity-90"
-              : "cursor-default"
+              : "cursor-not-allowed opacity-75"
           }
           focus:outline-none focus:ring-4 focus:ring-offset-4 focus:ring-[#7A9CC6]/50
-          disabled:opacity-100
+          disabled:opacity-75 disabled:cursor-not-allowed
           transition-all duration-500 ease-in-out
           z-20
           ${
@@ -142,13 +163,16 @@ export default function VoiceAgentUI() {
               : "w-[200px] h-[200px]"
           }
           ${getAnimationClass()}
+          ${isAgentTurn || status === "thinking" ? "!pointer-events-none" : ""}
         `}
         style={{
           backgroundColor: "#7A9CC6", // Consistent soft blue-gray color
-          touchAction: "manipulation", // Better touch handling
+          touchAction: isAgentTurn || status === "thinking" ? "none" : "manipulation", // Disable touch during agent turn
           minWidth: isSpeaking ? "100px" : "200px",
           minHeight: isSpeaking ? "100px" : "200px",
           WebkitTapHighlightColor: "transparent", // Remove tap highlight on mobile
+          pointerEvents: isAgentTurn || status === "thinking" || status === "transcribing" || status === "speaking" ? "none" : "auto", // Prevent clicks during checkup
+          userSelect: isAgentTurn ? "none" : "auto", // Prevent text selection during agent turn
           ...(isSpeaking
             ? {
                 position: "fixed",

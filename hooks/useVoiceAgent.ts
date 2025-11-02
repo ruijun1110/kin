@@ -187,7 +187,22 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
     },
     onError: (error) => {
       console.error("Chat error:", error);
-      setError(error.message || "Failed to generate response");
+      
+      // Check if this is a quota error
+      const errorMessage = error.message || "";
+      const isQuotaError = errorMessage.includes("quota") || 
+        errorMessage.includes("insufficient_quota") ||
+        (error as any)?.status === 429 ||
+        (error as any)?.code === "insufficient_quota";
+      
+      if (isQuotaError) {
+        setError(
+          "OpenAI API quota has been exceeded. Please check your OpenAI account billing settings to add credits or upgrade your plan."
+        );
+      } else {
+        setError(errorMessage || "Failed to generate response");
+      }
+      
       setStatus("idle");
       setCurrentAssistantMessage(null);
     },
@@ -196,15 +211,48 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
   const handleStartRecording = useCallback(async () => {
     try {
       setError(null);
-      setStatus("recording");
-      await startRecording();
+      
+      // Check if this is the first interaction (no messages yet)
+      const isFirstInteraction = messages.length === 0;
+      
+      if (isFirstInteraction) {
+        // On first click, AI should speak proactively
+        // Set status to thinking immediately to show we're processing
+        // This must happen synchronously to disable the button immediately
+        setStatus("thinking");
+        
+        // Trigger a proactive greeting message that will prompt the checkup
+        // This uses an empty user message to trigger the AI to start talking
+        try {
+          await append({
+            role: "user",
+            content: "", // Empty content will trigger proactive greeting in the system prompt
+          });
+          // Status will be updated by the chat flow (thinking -> speaking -> idle)
+        } catch (appendError) {
+          console.error("[useVoiceAgent] Failed to start check-in:", appendError);
+          setError(
+            appendError instanceof Error
+              ? appendError.message
+              : "Failed to start check-in. Please try again."
+          );
+          setStatus("idle");
+        }
+        
+        // Don't start recording yet - wait for user to be ready
+        // The AI will speak first, then user can respond
+      } else {
+        // Normal flow: start recording
+        setStatus("recording");
+        await startRecording();
+      }
     } catch (err) {
       const errorMessage =
         err instanceof Error ? err.message : "Failed to start recording";
       setError(errorMessage);
       setStatus("idle");
     }
-  }, [startRecording]);
+  }, [startRecording, messages, append]);
 
   const stopRecordingAndProcess = useCallback(async () => {
     try {
@@ -214,6 +262,20 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
       const audioBlob = await stopRecording();
       if (!audioBlob) {
         setError("No audio recorded");
+        setStatus("idle");
+        return;
+      }
+
+      // Check if audio blob is empty or too small (likely no speech)
+      if (audioBlob.size === 0) {
+        setError("No audio recorded");
+        setStatus("idle");
+        return;
+      }
+
+      // Minimum size check - audio that's too small likely has no speech
+      if (audioBlob.size < 1000) {
+        setError("Audio recording too short - please try speaking again");
         setStatus("idle");
         return;
       }
@@ -230,12 +292,14 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
 
       if (!transcribeResponse.ok) {
         const errorData = await transcribeResponse.json();
-        throw new Error(errorData.error || "Transcription failed");
+        // Provide user-friendly error messages
+        const errorMessage = errorData.error || errorData.details || "Transcription failed";
+        throw new Error(errorMessage);
       }
 
       const { text } = await transcribeResponse.json();
       if (!text || text.trim().length === 0) {
-        setError("No speech detected");
+        setError("No speech detected - please try speaking again");
         setStatus("idle");
         return;
       }

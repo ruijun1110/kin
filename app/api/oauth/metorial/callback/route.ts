@@ -42,6 +42,34 @@ export async function GET(req: NextRequest) {
     const session = await metorial.oauth.sessions.get(sessionId);
 
     console.log("OAuth Session status:", session.status);
+    console.log("OAuth Session full details:", JSON.stringify(session, null, 2));
+    
+    // Log which service was authenticated
+    if (session.connection) {
+      const connectionName = session.connection.name || 'unknown';
+      const connectionType = session.connection.type || 'unknown';
+      console.log(`✅ Authenticated service: ${connectionName} (type: ${connectionType})`);
+      
+      // Determine service type
+      const serviceName = connectionName.toLowerCase();
+      if (serviceName.includes('slack')) {
+        console.log("🔔 Slack OAuth authentication successful");
+      } else if (serviceName.includes('calendar') || serviceName.includes('google')) {
+        console.log("📅 Calendar OAuth authentication successful");
+      }
+    }
+    
+    // Also check deployment connection
+    if (session.serverDeploymentId) {
+      try {
+        const deployment = await metorial.servers.deployments.get(session.serverDeploymentId);
+        if (deployment.oauthConnection) {
+          console.log(`🔗 Deployment ${session.serverDeploymentId} has OAuth connection: ${deployment.oauthConnection.name}`);
+        }
+      } catch (deploymentError) {
+        console.warn("Could not fetch deployment details:", deploymentError);
+      }
+    }
 
     // Redirect to success page with session info
     const redirectUrl = new URL("/oauth/success", req.nextUrl.origin);

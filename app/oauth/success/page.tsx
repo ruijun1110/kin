@@ -1,10 +1,11 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { Suspense, useEffect } from 'react';
 
 function OAuthSuccessContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const success = searchParams.get('success');
   const status = searchParams.get('status');
   const email = searchParams.get('email');
@@ -13,88 +14,132 @@ function OAuthSuccessContent() {
 
   const isSuccess = success === 'true';
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-8">
-      <div className="max-w-2xl mx-auto">
-        <div className="bg-white rounded-2xl shadow-xl p-8">
-          <h1 className="text-3xl font-bold text-gray-800 mb-2">
-            Google Calendar OAuth
-          </h1>
+  // Auto-redirect to OAuth page after 2 seconds if successful
+  useEffect(() => {
+    if (isSuccess) {
+      const timer = setTimeout(() => {
+        router.push('/oauth?from=success');
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [isSuccess, router]);
 
+  const getBackgroundGradientClass = () => {
+    return 'bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900';
+  };
+
+  return (
+    <div className={`min-h-screen fixed inset-0 ${getBackgroundGradientClass()} flex items-center justify-center`}>
+      <div className="w-full max-w-2xl px-6">
+        <div className="bg-[#252525]/50 backdrop-blur-sm rounded-2xl p-12 border-2 border-[#333]">
           {isSuccess ? (
-            <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="text-3xl">✅</div>
-                <h2 className="text-xl font-semibold text-green-800">
-                  Authentication Successful!
-                </h2>
+            <div className="text-center">
+              {/* Success Icon */}
+              <div className="mb-8 flex justify-center">
+                <div className="w-24 h-24 rounded-full bg-green-500/20 border-2 border-green-500 flex items-center justify-center">
+                  <svg
+                    width="48"
+                    height="48"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#4ade80"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </div>
               </div>
-              <p className="text-green-700 text-sm mb-4">
-                Your Google Calendar account has been connected successfully.
+
+              {/* Title */}
+              <h1 className="text-4xl font-light text-[#E0E0E0] mb-4">
+                Authentication Successful!
+              </h1>
+
+              {/* Message */}
+              <p className="text-[#B0B0B0] text-lg mb-8">
+                Your service has been connected successfully.
               </p>
-              {email && (
-                <div className="text-sm text-gray-700 mt-3">
-                  <p>
-                    <strong>Connected account:</strong> {email}
-                  </p>
+
+              {/* Details */}
+              {(email || status) && (
+                <div className="mb-8 p-4 bg-[#1a1a1a]/50 rounded-lg border border-[#333]">
+                  {email && (
+                    <p className="text-[#B0B0B0] text-sm mb-2">
+                      <span className="text-[#888]">Connected account:</span>{' '}
+                      <span className="text-[#E0E0E0]">{email}</span>
+                    </p>
+                  )}
+                  {status && (
+                    <p className="text-[#B0B0B0] text-sm">
+                      <span className="text-[#888]">Status:</span>{' '}
+                      <span className="text-[#E0E0E0] capitalize">{status}</span>
+                    </p>
+                  )}
                 </div>
               )}
-              {status && (
-                <div className="text-sm text-gray-700 mt-2">
-                  <p>
-                    <strong>Status:</strong> {status}
-                  </p>
-                </div>
-              )}
+
+              {/* Redirecting message */}
+              <p className="text-[#888] text-sm mb-6">
+                Redirecting back to services...
+              </p>
+
+              {/* Manual link */}
+              <a
+                href="/oauth?from=success"
+                className="text-[#7A9CC6] hover:text-[#8ab3d6] text-sm transition-colors"
+              >
+                Or click here to go back
+              </a>
             </div>
           ) : (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-              <div className="flex items-center gap-3 mb-2">
-                <div className="text-3xl">❌</div>
-                <h2 className="text-xl font-semibold text-red-800">
-                  Authentication Failed
-                </h2>
+            <div className="text-center">
+              {/* Error Icon */}
+              <div className="mb-8 flex justify-center">
+                <div className="w-24 h-24 rounded-full bg-red-500/20 border-2 border-red-500 flex items-center justify-center">
+                  <svg
+                    width="48"
+                    height="48"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#f87171"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </div>
               </div>
-              <p className="text-red-700 text-sm mb-4">
-                {message || 'There was an error during authentication.'}
+
+              {/* Title */}
+              <h1 className="text-4xl font-light text-[#E0E0E0] mb-4">
+                Authentication Failed
+              </h1>
+
+              {/* Message */}
+              <p className="text-[#B0B0B0] text-lg mb-8">
+                {message || 'An error occurred during authentication.'}
               </p>
+
+              {/* Error details */}
               {error && (
-                <div className="text-sm text-gray-700 mt-3">
-                  <p>
-                    <strong>Error:</strong> {error}
+                <div className="mb-8 p-4 bg-red-500/10 rounded-lg border border-red-500/30">
+                  <p className="text-red-300 text-sm">
+                    <span className="text-red-400">Error:</span> {error}
                   </p>
                 </div>
               )}
-            </div>
-          )}
 
-          <div className="mt-8 flex gap-4">
-            <a
-              href="/oauth"
-              className="px-6 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg text-gray-700 font-medium transition-colors"
-            >
-              Back to OAuth
-            </a>
-            {isSuccess && (
+              {/* Back link */}
               <a
-                href="/"
-                className="px-6 py-2 bg-blue-500 hover:bg-blue-600 rounded-lg text-white font-medium transition-colors"
+                href="/oauth"
+                className="inline-block text-[#7A9CC6] hover:text-[#8ab3d6] text-sm transition-colors"
               >
-                Go to Voice Agent
+                ← Back to services
               </a>
-            )}
-          </div>
-
-          {isSuccess && (
-            <div className="mt-8 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-              <h3 className="font-semibold text-blue-800 mb-2">
-                Next Steps:
-              </h3>
-              <ul className="list-disc list-inside space-y-1 text-sm text-blue-700">
-                <li>Your access token has been stored securely</li>
-                <li>You can now use calendar features in the voice agent</li>
-                <li>The refresh token will be used to automatically renew access when needed</li>
-              </ul>
             </div>
           )}
         </div>
@@ -107,13 +152,11 @@ export default function OAuthSuccessPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-8">
-          <div className="max-w-2xl mx-auto">
-            <div className="bg-white rounded-2xl shadow-xl p-8">
-              <div className="text-center py-8">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-                <p className="text-gray-600">Loading...</p>
-              </div>
+        <div className="min-h-screen fixed inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
+          <div className="w-full max-w-2xl px-6">
+            <div className="bg-[#252525]/50 backdrop-blur-sm rounded-2xl p-12 border-2 border-[#333] text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#7A9CC6] mx-auto mb-4"></div>
+              <p className="text-[#B0B0B0]">Loading...</p>
             </div>
           </div>
         </div>

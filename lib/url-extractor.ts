@@ -221,28 +221,54 @@ export async function processUrls(text: string, context?: string): Promise<strin
     return text;
   }
 
-  // Process all URLs in parallel
-  console.log(`🔄 Processing ${urls.length} URL(s)...`);
-  const urlPromises = urls.map(async (url) => {
+  // Process URLs sequentially to avoid rate limiting (instead of in parallel)
+  // This prevents hitting OpenAI rate limits when multiple URLs need summarization
+  console.log(`🔄 Processing ${urls.length} URL(s) sequentially to avoid rate limits...`);
+  
+  const results = [];
+  for (const url of urls) {
     try {
       console.log(`📝 Summarizing URL: ${url}`);
       const summary = await summarizeUrl(url, context);
       console.log(`✅ Summary for ${url}: ${summary}`);
       await saveUrlToResources(url, summary);
-      return { url, summary };
+      results.push({ url, summary });
+      
+      // Small delay between requests to avoid rate limiting
+      if (urls.length > 1) {
+        await new Promise(resolve => setTimeout(resolve, 500)); // 500ms delay between URL summaries
+      }
     } catch (error) {
       console.error(`❌ Error processing URL ${url}:`, error);
+      
+      // Check if it's a rate limit error
+      const isRateLimit = error && typeof error === 'object' &&
+        ((error as any).statusCode === 429 ||
+         (error as any).code === 'rate_limit_exceeded' ||
+         String((error as any).message || '').includes('rate limit') ||
+         String((error as any).message || '').includes('quota'));
+      
+      if (isRateLimit) {
+        console.warn(`⚠️ Rate limit hit while processing URL ${url}, will skip remaining URLs`);
+        // Still save the URL even if summarization fails
+        try {
+          await saveUrlToResources(url, `Resource: ${url}`);
+        } catch (saveError) {
+          console.error(`Failed to save URL ${url}:`, saveError);
+        }
+        results.push({ url, summary: `Resource: ${url}` });
+        break; // Stop processing remaining URLs if rate limited
+      }
+      
       // Still save the URL even if summarization fails
       try {
         await saveUrlToResources(url, `Resource: ${url}`);
       } catch (saveError) {
         console.error(`Failed to save URL ${url}:`, saveError);
       }
-      return { url, summary: `Resource: ${url}` };
+      results.push({ url, summary: `Resource: ${url}` });
     }
-  });
-
-  await Promise.all(urlPromises);
+  }
   console.log(`✅ Finished processing all URLs`);
 
   // Remove URLs from text

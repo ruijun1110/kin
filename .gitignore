@@ -34,3 +34,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# conversation history
+conversations.json
+conversations.txt
+memory.txt
+resources.txt
