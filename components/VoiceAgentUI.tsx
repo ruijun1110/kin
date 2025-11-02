@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useVoiceAgent } from "@/hooks/useVoiceAgent";
+import { useWebRTCVoiceAgent } from "@/hooks/useWebRTCVoiceAgent";
 import TypewriterText from "./TypewriterText";
 import ResourcesPanel from "./ResourcesPanel";
 
@@ -12,8 +12,8 @@ export default function VoiceAgentUI() {
     currentAssistantMessage,
     startRecording,
     stopRecordingAndProcess,
-  } = useVoiceAgent();
-  
+  } = useWebRTCVoiceAgent();
+
   const [isResourcesOpen, setIsResourcesOpen] = useState(false);
 
   // Determine if we're in user turn (idle, recording) or agent turn (processing, speaking)
