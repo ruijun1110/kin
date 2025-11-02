@@ -23,3 +23,121 @@ body {
     text-wrap: balance;
   }
 }
+
+/* Pulse animations for voice agent shape - center position */
+@keyframes pulse-idle {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+}
+
+@keyframes pulse-listening {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+}
+
+@keyframes pulse-processing {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.15);
+  }
+}
+
+@keyframes pulse-speaking {
+  0%,
+  100% {
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    transform: translateX(-50%) scale(1.08);
+  }
+}
+
+@keyframes rotate-processing {
+  from {
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.15) rotate(180deg);
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1) rotate(360deg);
+  }
+}
+
+/* Animation classes */
+.pulse-idle {
+  animation: pulse-idle 4s ease-in-out infinite;
+}
+
+.pulse-listening {
+  animation: pulse-listening 1.2s ease-in-out infinite;
+}
+
+.pulse-processing {
+  animation: rotate-processing 2s ease-in-out infinite;
+}
+
+.pulse-speaking {
+  animation: pulse-speaking 3s ease-in-out infinite;
+}
+
+/* Background gradients for different turn states */
+.bg-gradient-user-turn {
+  background: linear-gradient(to bottom, #1a2332 0%, #1f2d3f 50%, #243548 100%);
+}
+
+.bg-gradient-agent-turn {
+  background: linear-gradient(
+    to bottom,
+    #1a2332 0%,
+    #1d2a38 40%,
+    #233a4a 70%,
+    #2d4a5a 100%
+  );
+}
+
+/* Fade gradient between text area and button section */
+.fade-to-bottom {
+  /* Position handled via utility classes */
+}
+
+.fade-to-bottom::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 200px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(26, 35, 50, 0.3) 30%,
+    rgba(26, 35, 50, 0.6) 60%,
+    rgba(26, 35, 50, 0.95) 100%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .pulse-idle,
+  .pulse-listening,
+  .pulse-processing,
+  .pulse-speaking {
+    animation: none;
+  }
+}
