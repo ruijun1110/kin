@@ -61,11 +61,12 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
           : typeof message.content === "string"
           ? message.content.length
           : 0,
+        fullMessage: message,
       });
 
       // When AI response is complete, generate speech
       if (message.role === "assistant" && message.content) {
-        const text = Array.isArray(message.content)
+        let text = Array.isArray(message.content)
           ? message.content
               .filter((part) => part.type === "text")
               .map((part) => part.text)
@@ -79,6 +80,49 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
           textPreview: text.substring(0, 100),
           trimmed: text.trim().length > 0,
         });
+
+        // Extract URLs, save them to resources.txt, and remove from text
+        // Do this asynchronously without blocking speech generation
+        if (text.trim().length > 0) {
+          // Start URL processing in the background (don't await)
+          const originalText = text;
+          console.log("[useVoiceAgent] Starting URL processing for text (async)...");
+          fetch("/api/process-urls", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              text: originalText,
+              context: originalText.substring(0, 200), // Use first 200 chars as context
+            }),
+          })
+            .then(async (response) => {
+              if (response.ok) {
+                const { cleanedText } = await response.json();
+                console.log("[useVoiceAgent] ✅ Successfully processed URLs - removed from speech text");
+                // Update the displayed text if we removed URLs (non-blocking)
+                if (cleanedText !== originalText) {
+                  setCurrentAssistantMessage(cleanedText);
+                  console.log("[useVoiceAgent] Updated displayed text (URLs removed)");
+                } else {
+                  console.log("[useVoiceAgent] No URLs found in text");
+                }
+              } else {
+                const errorData = await response.json().catch(() => ({}));
+                console.warn("[useVoiceAgent] ⚠️ Failed to process URLs:", errorData.error || response.statusText);
+              }
+            })
+            .catch((error) => {
+              console.error("[useVoiceAgent] ❌ Error processing URLs:", error);
+            });
+
+          // Remove URLs synchronously using a simple regex (without waiting for summarization)
+          // This ensures speech generation isn't blocked
+          const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+|[\w-]+\.[a-z]{2,}(?:\/[^\s]*)?)/gi;
+          text = text.replace(urlRegex, '').replace(/\s+/g, ' ').trim();
+          console.log("[useVoiceAgent] Removed URLs from speech text (synchronous)");
+        }
 
         if (text.trim()) {
           try {
@@ -130,8 +174,13 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
           setStatus("idle");
           setCurrentAssistantMessage(null);
         }
+      } else if (message.role === "assistant" && !message.content) {
+        // Message completed but no text content - likely just tool calls
+        console.warn("[useVoiceAgent] ⚠️ Assistant message with no text content - AI made tool calls but returned no response");
+        setStatus("idle");
+        setCurrentAssistantMessage(null);
       } else {
-        // Message completed but no content, return to idle
+        // User message or other case
         setStatus("idle");
         setCurrentAssistantMessage(null);
       }

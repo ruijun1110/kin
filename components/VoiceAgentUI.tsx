@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useVoiceAgent } from "@/hooks/useVoiceAgent";
 import TypewriterText from "./TypewriterText";
+import ResourcesPanel from "./ResourcesPanel";
 
 export default function VoiceAgentUI() {
   const {
@@ -12,6 +13,8 @@ export default function VoiceAgentUI() {
     startRecording,
     stopRecordingAndProcess,
   } = useVoiceAgent();
+  
+  const [isResourcesOpen, setIsResourcesOpen] = useState(false);
 
   // Determine if we're in user turn (idle, recording) or agent turn (processing, speaking)
   const isUserTurn = status === "idle" || status === "recording";
@@ -71,6 +74,40 @@ export default function VoiceAgentUI() {
     <div
       className={`fixed inset-0 flex items-center justify-center overflow-hidden ${getBackgroundGradientClass()}`}
     >
+      {/* Resources button - top right */}
+      <button
+        data-resources-button
+        onClick={() => setIsResourcesOpen(!isResourcesOpen)}
+        className="fixed top-4 right-4 z-30 p-3 bg-[#7A9CC6]/90 hover:bg-[#7A9CC6] rounded-lg shadow-lg transition-all duration-200 backdrop-blur-sm"
+        aria-label="Open resources"
+        style={{
+          boxShadow: "0 2px 10px rgba(0, 0, 0, 0.2)",
+        }}
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="white"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="16" y1="13" x2="8" y2="13"></line>
+          <line x1="16" y1="17" x2="8" y2="17"></line>
+          <polyline points="10 9 9 9 8 9"></polyline>
+        </svg>
+      </button>
+
+      {/* Resources panel */}
+      <ResourcesPanel
+        isOpen={isResourcesOpen}
+        onClose={() => setIsResourcesOpen(false)}
+      />
+
       {/* Typewriter text - only show when speaking */}
       {isSpeaking && (
         <div className="absolute inset-0 fade-to-bottom" style={{ zIndex: 10 }}>
