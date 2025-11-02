@@ -13,6 +13,7 @@ type VoiceAgentStatus =
 interface UseVoiceAgentReturn {
   status: VoiceAgentStatus;
   messages: Message[];
+  currentAssistantMessage: string | null;
   error: string | null;
   startRecording: () => Promise<void>;
   stopRecordingAndProcess: () => Promise<void>;
@@ -23,6 +24,9 @@ interface UseVoiceAgentReturn {
 export function useVoiceAgent(): UseVoiceAgentReturn {
   const [status, setStatus] = useState<VoiceAgentStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [currentAssistantMessage, setCurrentAssistantMessage] = useState<
+    string | null
+  >(null);
   const {
     isRecording,
     startRecording,
@@ -46,6 +50,19 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
     streamProtocol: "data", // Explicitly set to 'data' for AI SDK v4 compatibility
     body: userTimezone ? { timezone: userTimezone } : undefined,
     onFinish: async (message) => {
+      console.log("[useVoiceAgent] onFinish called:", {
+        role: message.role,
+        hasContent: !!message.content,
+        contentType: Array.isArray(message.content)
+          ? "array"
+          : typeof message.content,
+        contentLength: Array.isArray(message.content)
+          ? message.content.length
+          : typeof message.content === "string"
+          ? message.content.length
+          : 0,
+      });
+
       // When AI response is complete, generate speech
       if (message.role === "assistant" && message.content) {
         const text = Array.isArray(message.content)
@@ -57,8 +74,20 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
           ? message.content
           : "";
 
+        console.log("[useVoiceAgent] Extracted text:", {
+          textLength: text.length,
+          textPreview: text.substring(0, 100),
+          trimmed: text.trim().length > 0,
+        });
+
         if (text.trim()) {
           try {
+            // Set the message text before setting status to speaking
+            // This ensures TypewriterText has the text available immediately
+            console.log(
+              "[useVoiceAgent] Setting currentAssistantMessage and status to speaking"
+            );
+            setCurrentAssistantMessage(text);
             setStatus("speaking");
             const speechResponse = await fetch("/api/speech", {
               method: "POST",
@@ -94,20 +123,24 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
                 : "Failed to generate or play speech";
             setError(errorMessage);
             setStatus("idle");
+            setCurrentAssistantMessage(null);
           }
         } else {
           // No text content, return to idle
           setStatus("idle");
+          setCurrentAssistantMessage(null);
         }
       } else {
         // Message completed but no content, return to idle
         setStatus("idle");
+        setCurrentAssistantMessage(null);
       }
     },
     onError: (error) => {
       console.error("Chat error:", error);
       setError(error.message || "Failed to generate response");
       setStatus("idle");
+      setCurrentAssistantMessage(null);
     },
   });
 
@@ -245,6 +278,7 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
   return {
     status,
     messages,
+    currentAssistantMessage,
     error: combinedError,
     startRecording: handleStartRecording,
     stopRecordingAndProcess,
