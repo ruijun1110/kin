@@ -6,6 +6,18 @@ export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   try {
+    // Check for API key first
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { 
+          error: 'OPENAI_API_KEY is missing',
+          message: 'Please set OPENAI_API_KEY in your .env file or environment variables'
+        },
+        { status: 500 }
+      );
+    }
+
     const { text, voice = 'alloy' }: { text: string; voice?: string } =
       await req.json();
 
@@ -16,6 +28,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // OpenAI client automatically reads from OPENAI_API_KEY env var
     const result = await generateSpeech({
       model: openai.speech('tts-1'),
       text,

@@ -31,6 +31,11 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
   } = useAudioRecorder();
   const { playAudio, stopAudio, error: playerError } = useAudioPlayer();
 
+  // Get user's timezone
+  const userTimezone = typeof Intl !== 'undefined' 
+    ? Intl.DateTimeFormat().resolvedOptions().timeZone 
+    : undefined;
+
   const {
     messages,
     append,
@@ -39,6 +44,7 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
   } = useChat({
     api: "/api/chat",
     streamProtocol: "data", // Explicitly set to 'data' for AI SDK v4 compatibility
+    body: userTimezone ? { timezone: userTimezone } : undefined,
     onFinish: async (message) => {
       // When AI response is complete, generate speech
       if (message.role === "assistant" && message.content) {
@@ -68,8 +74,19 @@ export function useVoiceAgent(): UseVoiceAgentReturn {
             }
 
             const { audio } = await speechResponse.json();
-            await playAudio(audio);
-            setStatus("idle");
+            try {
+              await playAudio(audio);
+              setStatus("idle");
+            } catch (playError) {
+              // Audio playback failed - show user-friendly error
+              const errorMessage =
+                playError instanceof Error
+                  ? playError.message
+                  : "Failed to play audio. Please click anywhere on the page to enable audio playback.";
+              setError(errorMessage);
+              setStatus("idle");
+              // Don't throw - allow the conversation to continue
+            }
           } catch (err) {
             const errorMessage =
               err instanceof Error

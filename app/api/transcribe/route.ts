@@ -6,6 +6,18 @@ export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   try {
+    // Check for API key first
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { 
+          error: "OPENAI_API_KEY is missing",
+          message: "Please set OPENAI_API_KEY in your .env file or environment variables"
+        },
+        { status: 500 }
+      );
+    }
+
     const formData = await req.formData();
     const audioFile = formData.get("audio") as File | null;
 
@@ -20,6 +32,7 @@ export async function POST(req: NextRequest) {
     const arrayBuffer = await audioFile.arrayBuffer();
     const audioData = new Uint8Array(arrayBuffer);
 
+    // OpenAI client automatically reads from OPENAI_API_KEY env var
     const result = await transcribe({
       model: openai.transcription("whisper-1"),
       audio: audioData,
