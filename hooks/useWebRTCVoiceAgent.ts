@@ -446,6 +446,12 @@ export function useWebRTCVoiceAgent(): UseWebRTCVoiceAgentReturn {
 
         const hasMetorialConfig = Boolean(serverDeploymentId);
 
+        if (!hasMetorialConfig) {
+          console.warn("⚠️ [WebRTC] NEXT_PUBLIC_METORIAL_SERVER_DEPLOYMENT_ID is not set - tools will NOT be available!");
+          console.warn("   To enable MCP tools, set NEXT_PUBLIC_METORIAL_SERVER_DEPLOYMENT_ID in your .env file");
+          console.warn("   Example: NEXT_PUBLIC_METORIAL_SERVER_DEPLOYMENT_ID=your-deployment-id");
+        }
+
         console.log("[WebRTC] Has Metorial config:", hasMetorialConfig);
 
         let agentTools: any[] = [];

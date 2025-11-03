@@ -40,6 +40,24 @@ npm run dev
 
 ## Environment Variables
 
-- `OPENAI_API_KEY` - Required. Your OpenAI API key for transcription, text generation, and TTS.
-- `METORIAL_API_KEY` - Optional. Your Metorial API key for MCP tool integration. Get it from https://metorial.com
-- `METORIAL_SERVER_DEPLOYMENT_ID` - Optional. Comma-separated list of Metorial server deployment IDs to connect to for tool access.
+### Required
+
+- `OPENAI_API_KEY` - Your OpenAI API key for Realtime API, transcription, and text-to-speech.
+
+### Optional (MCP Tool Integration)
+
+To enable MCP tools (Calendar, Slack, Exa search, etc.) via Metorial:
+
+- `METORIAL_API_KEY` - Your Metorial API key. Get it from https://metorial.com
+- `METORIAL_SERVER_DEPLOYMENT_ID` - Comma-separated list of Metorial server deployment IDs (server-side, used by chat API)
+- `NEXT_PUBLIC_METORIAL_SERVER_DEPLOYMENT_ID` - **Same value as above** but accessible in browser (required for WebRTC voice agent tool calling)
+
+**Important:** The WebRTC voice agent requires `NEXT_PUBLIC_METORIAL_SERVER_DEPLOYMENT_ID` to load tools. This should be the same value as `METORIAL_SERVER_DEPLOYMENT_ID`. If tools aren't working in voice mode, check that this variable is set!
+
+Example `.env` file:
+```bash
+OPENAI_API_KEY=sk-your-key-here
+METORIAL_API_KEY=your-metorial-key-here
+METORIAL_SERVER_DEPLOYMENT_ID=deployment-id-1,deployment-id-2
+NEXT_PUBLIC_METORIAL_SERVER_DEPLOYMENT_ID=deployment-id-1,deployment-id-2
+```
