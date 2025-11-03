@@ -9,12 +9,11 @@ import {
 import { createOpenAICompatibleMcpSdk } from "@metorial/openai-compatible";
 import { getMetorial } from "@/lib/metorial";
 import { convertMetorialToolToRealtimeAgentTool } from "@/lib/metorial-agents-sdk";
-import type { VoiceAgentStatus } from "@/types/voice-dagent";
-import type { UseVoiceAgentReturn } from "./useVoiceAgent";
+import type { VoiceAgentStatus, VoiceAgentInterface } from "@/types/voice-agent";
 
 const REALTIME_SAMPLE_RATE = 24000;
 
-export function useRealtimeVoiceAgent(): UseVoiceAgentReturn {
+export function useRealtimeVoiceAgent(): VoiceAgentInterface {
   const [status, setStatus] = useState<VoiceAgentStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [currentAssistantMessage, setCurrentAssistantMessage] = useState<
@@ -111,7 +110,7 @@ export function useRealtimeVoiceAgent(): UseVoiceAgentReturn {
                     const realtimeTool = convertMetorialToolToRealtimeAgentTool(
                       toolName,
                       tool,
-                      metorialSession
+                      serverDeployments[0]
                     );
                     agentTools.push(realtimeTool);
                   } catch (toolError) {
